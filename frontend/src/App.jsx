@@ -149,7 +149,7 @@ function App() {
     setIsSolving(true);
     solveAbortRef.current = false;
     
-    const { steps, solution } = solveSudokuWithSteps(grid);
+    const { steps, solution } = await solveSudokuWithSteps(grid);
     
     if (!solution) {
       addToast('No solution found for this puzzle', 'error');
@@ -192,8 +192,8 @@ function App() {
   }, [grid, animationSpeed, addToast]);
 
   // Handle validate button
-  const handleValidate = useCallback(() => {
-    const { isValid, conflicts: foundConflicts } = validateGrid(grid);
+  const handleValidate = useCallback(async () => {
+    const { isValid, conflicts: foundConflicts } = await validateGrid(grid);
     
     if (isValid) {
       // Check if puzzle is complete
