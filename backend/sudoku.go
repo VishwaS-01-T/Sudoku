@@ -72,6 +72,25 @@ func solve(board *Board) bool {
 	return false
 }
 
+// solveDeterministic solves a puzzle without randomization (for solving, not generation)
+func solveDeterministic(board *Board) bool {
+	row, col, found := findEmpty(board)
+	if !found {
+		return true
+	}
+
+	for num := 1; num <= 9; num++ {
+		if isValid(board, row, col, num) {
+			board[row][col] = num
+			if solveDeterministic(board) {
+				return true
+			}
+			board[row][col] = EMPTY
+		}
+	}
+	return false
+}
+
 // ---------- UNIQUE SOLUTION CHECK ----------
 
 func countSolutions(board *Board, limit int) int {
