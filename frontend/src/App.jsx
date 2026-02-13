@@ -55,7 +55,6 @@ function App() {
   // Animation state
   const [isSolving, setIsSolving] = useState(false);
   const [animatingCell, setAnimatingCell] = useState(null);
-  const [animationSpeed, setAnimationSpeed] = useState(50);
   const solveAbortRef = useRef(false);
   
   // Toast notifications
@@ -129,7 +128,7 @@ function App() {
         
         // Check if puzzle is complete
         if (value !== 0 && isPuzzleComplete(newGrid)) {
-          addToast('🎉 Congratulations! Puzzle solved!', 'success', 5000);
+          addToast('Congratulations! Puzzle solved!', 'success', 5000);
         }
       }, 0);
       
@@ -158,7 +157,7 @@ function App() {
     }
     
     // Animate each step
-    const delay = Math.max(10, 200 - (animationSpeed * 2));
+    const delay = 10; // Always fast
     const newSolvedCells = new Set();
     
     for (let i = 0; i < steps.length; i++) {
@@ -189,7 +188,7 @@ function App() {
     setAnimatingCell(null);
     setIsSolving(false);
     addToast('Puzzle solved successfully!', 'success');
-  }, [grid, animationSpeed, addToast]);
+  }, [grid, addToast]);
 
   // Handle validate button
   const handleValidate = useCallback(async () => {
@@ -286,9 +285,8 @@ function App() {
         mb-6 sm:mb-8
       ">
         <h1 className="
-          text-2xl sm:text-3xl font-bold
-          bg-gradient-to-r from-indigo-500 to-purple-500
-          bg-clip-text text-transparent
+          text-2xl sm:text-3xl font-bold text-purple-500
+          bg-clip-text
         ">
           Sudoku Solver
         </h1>
@@ -351,8 +349,6 @@ function App() {
           onClear={handleClear}
           onNewPuzzle={handleNewPuzzle}
           isSolving={isSolving}
-          speed={animationSpeed}
-          onSpeedChange={setAnimationSpeed}
           disabled={false}
         />
 

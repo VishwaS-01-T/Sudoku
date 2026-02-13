@@ -18,7 +18,7 @@ var difficultyClues = map[string][2]int{
 
 type Board [N][N]int
 
-// ---------- VALIDATION ----------
+// VALIDATION 
 
 func isValid(board *Board, row, col, num int) bool {
 	for i := 0; i < N; i++ {
@@ -51,7 +51,7 @@ func findEmpty(board *Board) (int, int, bool) {
 	return 0, 0, false
 }
 
-// ---------- SOLVER ----------
+// SOLVER 
 
 func solve(board *Board) bool {
 	row, col, found := findEmpty(board)
@@ -91,7 +91,7 @@ func solveDeterministic(board *Board) bool {
 	return false
 }
 
-// ---------- UNIQUE SOLUTION CHECK ----------
+// UNIQUE SOLUTION CHECK 
 
 func countSolutions(board *Board, limit int) int {
 	row, col, found := findEmpty(board)

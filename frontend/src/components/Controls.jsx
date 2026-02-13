@@ -40,10 +40,10 @@ function Controls({
           disabled={disabled || isSolving}
           className={`
             ${buttonBaseClasses}
-            bg-gradient-to-r from-indigo-500 to-purple-500
-            hover:from-indigo-600 hover:to-purple-600
+            bg-purple-500
             text-white
-            focus:ring-indigo-500
+            hover:bg-purple-600
+            focus:ring-purple-500
             col-span-1 sm:col-span-1
           `}
           aria-label="Solve puzzle"
@@ -141,34 +141,6 @@ function Controls({
             <span>New</span>
           </span>
         </button>
-      </div>
-
-      {/* Speed Control */}
-      <div className="flex items-center gap-3 px-2">
-        <label 
-          htmlFor="speed-control" 
-          className="text-sm text-[var(--text-secondary)] whitespace-nowrap"
-        >
-          Animation Speed:
-        </label>
-        <input
-          id="speed-control"
-          type="range"
-          min="1"
-          max="100"
-          value={speed}
-          onChange={(e) => onSpeedChange(Number(e.target.value))}
-          disabled={isSolving}
-          className="
-            flex-1 h-2 rounded-lg appearance-none cursor-pointer
-            bg-[var(--border-light)]
-            accent-[var(--accent-primary)]
-            disabled:opacity-50 disabled:cursor-not-allowed
-          "
-        />
-        <span className="text-sm text-[var(--text-secondary)] w-16 text-right">
-          {speed < 33 ? 'Slow' : speed < 66 ? 'Medium' : 'Fast'}
-        </span>
       </div>
 
       {/* Number Pad for mobile */}
