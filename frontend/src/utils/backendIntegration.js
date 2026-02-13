@@ -146,36 +146,15 @@ export async function checkBackendHealth() {
 }
 
 /**
- * Check if a single cell has a conflict
+ * Check if a single cell has a conflict using backend validation
  * @param {number[][]} grid - 9x9 grid
  * @param {number} row - Row index
  * @param {number} col - Column index
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-export function hasCellConflict(grid, row, col) {
-  const value = grid[row][col];
-  if (value === 0) return false;
-
-  // Check row
-  for (let c = 0; c < 9; c++) {
-    if (c !== col && grid[row][c] === value) return true;
-  }
-
-  // Check column
-  for (let r = 0; r < 9; r++) {
-    if (r !== row && grid[r][col] === value) return true;
-  }
-
-  // Check 3x3 box
-  const boxRow = Math.floor(row / 3) * 3;
-  const boxCol = Math.floor(col / 3) * 3;
-  for (let r = boxRow; r < boxRow + 3; r++) {
-    for (let c = boxCol; c < boxCol + 3; c++) {
-      if ((r !== row || c !== col) && grid[r][c] === value) return true;
-    }
-  }
-
-  return false;
+export async function hasCellConflict(grid, row, col) {
+  const { conflicts } = await validateGrid(grid);
+  return conflicts.some(conflict => conflict.row === row && conflict.col === col);
 }
 
 /**

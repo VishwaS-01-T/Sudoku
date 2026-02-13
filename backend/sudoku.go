@@ -13,7 +13,7 @@ var difficultyClues = map[string][2]int{
 	"easy":    {36, 40},
 	"medium":  {30, 35},
 	"hard":    {24, 29},
-	"extreme": {17, 23},
+	"extreme": {17, 20},
 }
 
 type Board [N][N]int
