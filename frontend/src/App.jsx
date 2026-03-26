@@ -3,6 +3,13 @@ import SudokuGrid from './components/SudokuGrid';
 import Controls from './components/Controls';
 import DarkModeToggle from './components/DarkModeToggle';
 import { ToastContainer } from './components/Toast';
+import Numpad from './components/Numpad';
+import WinModal from './components/WinScreen';
+import Leaderboard from './components/Leaderboard';
+import { useTimer, formatTime } from './hooks/useTimer';
+import { useUndo } from './hooks/useUndo';
+import { useNotes } from './hooks/useNotes';
+import { calculateScore } from './utils/scoring';
 import {
   solveSudokuWithSteps,
   validateGrid,
@@ -12,6 +19,7 @@ import {
   getPuzzleFromBackend,
   checkBackendHealth
 } from './utils/backendIntegration';
+import { saveLeaderboardEntry } from './utils/storage';
 import './index.css';
 
 // Difficulty levels configuration
@@ -43,23 +51,24 @@ function App() {
   const [initialGrid, setInitialGrid] = useState(() => createEmptyGrid());
   const [grid, setGrid] = useState(() => createEmptyGrid());
   
+
   // Track which cells were solved by the algorithm
   const [solvedCells, setSolvedCells] = useState(new Set());
-  
+
   // Selected cell state
   const [selectedCell, setSelectedCell] = useState(null);
-  
+
   // Conflict tracking
   const [conflicts, setConflicts] = useState([]);
-  
+
   // Animation state
   const [isSolving, setIsSolving] = useState(false);
   const [animatingCell, setAnimatingCell] = useState(null);
   const solveAbortRef = useRef(false);
-  
+
   // Toast notifications
   const [toasts, setToasts] = useState([]);
-  
+
   // Dark mode state (persist to localStorage)
   const [isDarkMode, setIsDarkMode] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -69,6 +78,18 @@ function App() {
     }
     return false;
   });
+
+  // --- New state for step 10 ---
+  const { seconds, start: startTimer, pause: pauseTimer, reset: resetTimer } = useTimer();
+  const [hintsLeft, setHintsLeft] = useState(3);
+  const [mistakes, setMistakes] = useState(0);
+  const [notesMode, setNotesMode] = useState(false);
+  const [score, setScore] = useState(null);
+  const [showWinModal, setShowWinModal] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [isSolved, setIsSolved] = useState(false);
+  const undo = useUndo({ grid, notes: {} });
+  const notes = useNotes();
 
   // Check backend on mount and load initial puzzle
   useEffect(() => {
@@ -109,39 +130,41 @@ function App() {
     setSelectedCell({ row, col });
   }, []);
 
-  // Handle cell value change
+  // Handle cell value change (with mistake/hint/undo/notes logic)
   const handleCellValueChange = useCallback((row, col, value) => {
-    // Don't allow changes to initial clues
     if (initialGrid[row][col] !== 0) return;
-    
     setGrid(prev => {
       const newGrid = prev.map(r => [...r]);
       newGrid[row][col] = value;
-      
-      // Check for conflicts after change
+      // Mistake logic: check if value is correct (if solution known)
+      // For now, just check for conflicts
       setTimeout(() => {
         const hasConflict = hasCellConflict(newGrid, row, col);
         if (hasConflict) {
           setConflicts([{ row, col }]);
+          setMistakes(m => m + 1);
           setTimeout(() => setConflicts([]), 500);
         }
-        
         // Check if puzzle is complete
         if (value !== 0 && isPuzzleComplete(newGrid)) {
-          addToast('Congratulations! Puzzle solved!', 'success', 5000);
+          setIsSolved(true);
+          pauseTimer();
+          const finalScore = calculateScore(difficulty, seconds, 3 - hintsLeft, mistakes);
+          setScore(finalScore);
+          saveLeaderboardEntry(difficulty, seconds);
+          setShowWinModal(true);
         }
       }, 0);
-      
       return newGrid;
     });
-    
-    // Remove from solved cells if user is editing
     setSolvedCells(prev => {
       const newSet = new Set(prev);
       newSet.delete(`${row}-${col}`);
       return newSet;
     });
-  }, [initialGrid, addToast]);
+    // Undo/redo snapshot
+    undo.push({ grid, notes: notes.notes });
+  }, [initialGrid, addToast, difficulty, seconds, hintsLeft, mistakes, pauseTimer, undo, notes.notes]);
 
   // Handle solve button
   const handleSolve = useCallback(async () => {
@@ -221,11 +244,9 @@ function App() {
     addToast('Board cleared', 'info');
   }, [initialGrid, addToast]);
 
-  // Handle new puzzle (loads a random puzzle from backend at current difficulty)
+  // Handle new puzzle (reset all state)
   const handleNewPuzzle = useCallback(async () => {
-    // Abort any ongoing solve
     solveAbortRef.current = true;
-    
     try {
       const newPuzzle = await getPuzzleFromBackend(difficulty);
       setInitialGrid(newPuzzle);
@@ -234,11 +255,21 @@ function App() {
       setConflicts([]);
       setAnimatingCell(null);
       setSelectedCell(null);
+      setHintsLeft(3);
+      setMistakes(0);
+      setScore(null);
+      setIsSolved(false);
+      setShowWinModal(false);
+      setNotesMode(false);
+      notes.setAllNotes({});
+      undo.push({ grid: newPuzzle, notes: {} });
+      resetTimer();
+      startTimer();
       addToast(`New ${difficulty} puzzle loaded!`, 'success');
     } catch (error) {
       addToast('Failed to load new puzzle', 'error');
     }
-  }, [difficulty, addToast]);
+  }, [difficulty, addToast, notes, undo, resetTimer, startTimer]);
 
   // Handle difficulty change
   const handleDifficultyChange = useCallback(async (newDifficulty) => {
@@ -271,52 +302,21 @@ function App() {
   }, []);
 
   return (
-    <div className="
-      min-h-screen w-full
-      bg-[var(--bg-primary)]
-      flex flex-col items-center
-      px-4 py-6 sm:py-8
-      transition-colors duration-300
-    ">
+    <div className="min-h-screen w-full bg-[var(--bg-primary)] flex flex-col items-center px-4 py-6 sm:py-8 transition-colors duration-300">
       {/* Header */}
-      <header className="
-        w-full max-w-[500px]
-        flex items-center justify-between
-        mb-6 sm:mb-8
-      ">
-        <h1 className="
-          text-2xl sm:text-3xl font-bold text-purple-500
-          bg-clip-text
-        ">
-          Sudoku Solver
-        </h1>
-        <DarkModeToggle 
-          isDark={isDarkMode} 
-          onToggle={handleToggleDarkMode} 
-        />
+      <header className="w-full max-w-[500px] flex items-center justify-between mb-6 sm:mb-8">
+        <h1 className="text-2xl sm:text-3xl font-bold text-purple-500 bg-clip-text">Sudoku Solver</h1>
+        <DarkModeToggle isDark={isDarkMode} onToggle={handleToggleDarkMode} />
       </header>
 
       {/* Difficulty Selector */}
-      <div className="
-        w-full max-w-[500px]
-        flex flex-wrap items-center justify-center gap-2
-        mb-6
-      ">
+      <div className="w-full max-w-[500px] flex flex-wrap items-center justify-center gap-2 mb-6">
         {DIFFICULTIES.map((diff) => (
           <button
             key={diff.id}
             onClick={() => handleDifficultyChange(diff.id)}
             disabled={isSolving}
-            className={`
-              px-4 py-2 rounded-lg font-medium text-sm
-              transition-all duration-200 ease-out
-              transform hover:scale-105 active:scale-95
-              disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100
-              ${difficulty === diff.id
-                ? `${diff.bgColor} text-white shadow-md`
-                : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-light)] hover:border-[var(--accent-primary)]'
-              }
-            `}
+            className={`px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200 ease-out transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${difficulty === diff.id ? `${diff.bgColor} text-white shadow-md` : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-light)] hover:border-[var(--accent-primary)]'}`}
             aria-pressed={difficulty === diff.id}
             aria-label={`Select ${diff.label} difficulty`}
           >
@@ -326,10 +326,7 @@ function App() {
       </div>
 
       {/* Main content */}
-      <main className="
-        flex flex-col items-center gap-6 sm:gap-8
-        w-full
-      ">
+      <main className="flex flex-col items-center gap-6 sm:gap-8 w-full">
         {/* Sudoku Grid */}
         <SudokuGrid
           grid={grid}
@@ -350,13 +347,28 @@ function App() {
           onNewPuzzle={handleNewPuzzle}
           isSolving={isSolving}
           disabled={false}
+          speed={1}
+          onSpeedChange={() => {}}
+        />
+
+        {/* Numpad (mobile) */}
+        <Numpad
+          onNumber={(n) => {
+            if (selectedCell) handleCellValueChange(selectedCell.row, selectedCell.col, n);
+          }}
+          onErase={() => {
+            if (selectedCell) handleCellValueChange(selectedCell.row, selectedCell.col, 0);
+          }}
+          onToggleNotes={() => setNotesMode((v) => !v)}
+          notesMode={notesMode}
+          onHint={() => {
+            if (hintsLeft > 0) setHintsLeft(h => h - 1);
+          }}
+          hintsLeft={hintsLeft}
         />
 
         {/* Instructions */}
-        <div className="
-          text-center text-sm text-[var(--text-secondary)]
-          max-w-[500px] px-4
-        ">
+        <div className="text-center text-sm text-[var(--text-secondary)] max-w-[500px] px-4">
           <p className="mb-1">
             <span className="font-semibold">Keyboard:</span> Use arrow keys to navigate, 1-9 to enter numbers, Backspace to clear
           </p>
@@ -366,16 +378,30 @@ function App() {
         </div>
       </main>
 
+      {/* Win Modal */}
+      <WinModal
+        isOpen={showWinModal}
+        onClose={() => setShowWinModal(false)}
+        onNewGame={handleNewPuzzle}
+        stats={{
+          time: seconds,
+          difficulty,
+          hints: 3 - hintsLeft,
+          mistakes,
+          score: score || 0,
+        }}
+      />
+
+      {/* Leaderboard Modal */}
+      <Leaderboard isOpen={showLeaderboard} onClose={() => setShowLeaderboard(false)} />
+
       {/* Toast notifications */}
       {toasts.length > 0 && (
         <ToastContainer toasts={toasts} onRemoveToast={removeToast} />
       )}
 
       {/* Footer */}
-      <footer className="
-        mt-auto pt-6
-        text-xs text-[var(--text-secondary)]
-      ">
+      <footer className="mt-auto pt-6 text-xs text-[var(--text-secondary)]">
         Built with React & Tailwind CSS
       </footer>
     </div>
